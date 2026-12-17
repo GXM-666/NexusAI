@@ -26,8 +26,9 @@ x-shopkeeper-env: &shopkeeper-env
   MINIO_BUCKET_NAME: knowledge-base-v2
   MONGO_URL: mongodb://mongodb:27017
   MONGO_DB_NAME: kb001
-  BGE_M3_PATH: /models/bge-m3
-  BGE_RERANKER_LARGE: /models/bge-reranker-v2-m3
+  MODELSCOPE_CACHE: /modelscope_cache
+  BGE_M3_PATH: /modelscope_cache/models/BAAI/bge-m3
+  BGE_RERANKER_LARGE: /modelscope_cache/models/BAAI/bge-reranker-v2-m3
   BGE_DEVICE: cpu
   BGE_RERANKER_DEVICE: cpu
   BGE_FP16: "False"
@@ -334,7 +335,7 @@ services:
         required: false
     environment: *shopkeeper-env
     volumes:
-      - ${NEXUS_MODELS_DIR:-./models}:/models:ro
+      - ${NEXUS_MODELS_DIR:-./models}:/modelscope_cache:ro
       - shopkeeper_data:/app/data
     depends_on:
       - milvus
@@ -359,7 +360,7 @@ services:
         required: false
     environment: *shopkeeper-env
     volumes:
-      - ${NEXUS_MODELS_DIR:-./models}:/models:ro
+      - ${NEXUS_MODELS_DIR:-./models}:/modelscope_cache:ro
       - shopkeeper_data:/app/data
     depends_on:
       - milvus
