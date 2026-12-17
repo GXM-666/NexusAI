@@ -1,0 +1,28 @@
+id: ask-data
+name: 智慧问数
+description: 面向基金数仓的自然语言问数（NL2SQL / 指标口径 / 表格结果）
+version: 1.0.0
+type: capability
+category: query-data
+runtime:
+  mode: remote
+  baseUrl: http://nexus-askdata-adapter:8101
+  healthPath: /health
+backend:
+  baseUrl: http://data-agent:8000
+capabilities: [nl2sql, nl2metric, sql-view, table-result]
+api:
+  ask: { method: POST, path: /ask, streaming: sse }
+frontend:
+  render: portal-native
+  mountPath: /apps/ask-data
+  menu:
+    - { title: 智慧问数, path: /apps/ask-data, icon: database, permission: "askdata:chat" }
+permissions:
+  - { code: "askdata:chat", name: 使用智慧问数 }
+  - { code: "askdata:dataset:manage", name: 管理问数数据集与口径 }
+requires:
+  platform: [iam, model-gateway, audit]
+configSchema:
+  - { key: defaultDataset, type: string, label: 默认数据集, default: fund_dw, required: false }
+  - { key: maxResultRows, type: number, label: 结果最大行数, default: 1000, required: false }

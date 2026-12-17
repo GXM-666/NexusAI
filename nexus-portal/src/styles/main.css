@@ -1,0 +1,33 @@
+:root {
+  --nexus-bg: #f4f6fb;
+  --nexus-primary: #2f5bea;
+  --nexus-text: #1f2937;
+  --nexus-muted: #6b7280;
+  --nexus-border: #e5e7eb;
+  --nexus-card-radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--nexus-text);
+  background: var(--nexus-bg);
+}
+
+.page-card {
+  background: #ffffff;
+  border: 1px solid var(--nexus-border);
+  border-radius: var(--nexus-card-radius);
+  padding: 20px;
+}
+
+.muted {
+  color: var(--nexus-muted);
+}

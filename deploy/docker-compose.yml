@@ -1,0 +1,391 @@
+name: nexusai
+
+x-platform-build: &platform-build
+  context: ..
+  dockerfile: nexus-core/Dockerfile
+  network: host
+
+x-shopkeeper-env: &shopkeeper-env
+  OPENAI_API_BASE: http://nexus-gateway:8080/llm/v1
+  OPENAI_API_KEY: ${NEXUS_PLUGIN_KEY:-dev-plugin-key}
+  MODEL: ${GATEWAY_MODEL_NAME:-mock-upstream-model}
+  ITEM_MODEL: ${GATEWAY_MODEL_NAME:-mock-upstream-model}
+  VL_MODEL: ${GATEWAY_MODEL_NAME:-mock-upstream-model}
+  MILVUS_URL: http://milvus:19530
+  CHUNKS_COLLECTION: kb_chunks_v2
+  ITEM_NAME_COLLECTION: kb_item_names_v2
+  ENTITY_NAME_COLLECTION: kb_graph_entity_names_v2
+  EMBEDDING_DIM: "1024"
+  NEO4J_URI: bolt://neo4j:7687
+  NEO4J_USERNAME: neo4j
+  NEO4J_PASSWORD: hzk123456
+  NEO4J_DATABASE: neo4j
+  MINIO_ENDPOINT: minio:9000
+  MINIO_ACCESS_KEY: minioadmin
+  MINIO_SECRET_KEY: minioadmin
+  MINIO_BUCKET_NAME: knowledge-base-v2
+  MONGO_URL: mongodb://mongodb:27017
+  MONGO_DB_NAME: kb001
+  BGE_M3_PATH: /models/bge-m3
+  BGE_RERANKER_LARGE: /models/bge-reranker-v2-m3
+  BGE_DEVICE: cpu
+  BGE_RERANKER_DEVICE: cpu
+  BGE_FP16: "False"
+  BGE_RERANKER_FP16: "False"
+  MINERU_MODEL_SOURCE: local
+  KG_ENTITY_ALIGN_MIN_SCORE: "0.5"
+  CORS_ALLOW_ORIGINS: "*"
+  SECURITY_API_KEYS: ${SHOPKEEPER_API_KEY:-nexus-shopkeeper-key}
+  IMPORT_FILE_PATH: /app/data/import_files
+  IMPORT_FILE_DIR: /app/data/import_files
+
+services:
+  mysql:
+    image: mysql:8.0.30
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-change-me}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-nexus}
+      MYSQL_USER: ${MYSQL_USER:-nexus}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-nexus-change-me}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - nexus-net
+
+  redis:
+    image: redis:7.0.10
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - nexus-net
+
+  mock-openai-upstream:
+    image: python:3.12-slim
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python", "/app/mock_openai_upstream.py", "--host", "0.0.0.0", "--port", "9100"]
+    volumes:
+      - ./dev:/app:ro
+    expose:
+      - "9100"
+    networks:
+      - nexus-net
+
+  nexus-model-gateway:
+    build: *platform-build
+    image: nexus-platform:0.1.0
+    restart: unless-stopped
+    command: ["java", "-jar", "/app/nexus-model-gateway.jar"]
+    environment:
+      SERVER_PORT: "8082"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${MYSQL_DATABASE:-nexus}
+      DB_USER: ${MYSQL_USER:-nexus}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-nexus-change-me}
+      NEXUS_PLUGIN_KEYS: ${NEXUS_PLUGIN_KEYS:-dev-plugin-key}
+      NEXUS_INJECT_STREAM_USAGE: ${NEXUS_INJECT_STREAM_USAGE:-true}
+      UPSTREAM_BASE_URL: ${UPSTREAM_BASE_URL:-http://mock-openai-upstream:9100/v1}
+      UPSTREAM_API_KEY: ${UPSTREAM_API_KEY:-upstream-secret}
+      UPSTREAM_MODEL: ${UPSTREAM_MODEL:-mock-upstream-model}
+      UPSTREAM_TIMEOUT_SECONDS: ${UPSTREAM_TIMEOUT_SECONDS:-120}
+      FALLBACK_BASE_URL: ${FALLBACK_BASE_URL:-}
+      FALLBACK_API_KEY: ${FALLBACK_API_KEY:-}
+      FALLBACK_MODEL: ${FALLBACK_MODEL:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    expose:
+      - "8082"
+    networks:
+      - nexus-net
+
+  nexus-core:
+    build: *platform-build
+    image: nexus-platform:0.1.0
+    restart: unless-stopped
+    command: ["java", "-jar", "/app/nexus-core.jar"]
+    environment:
+      SERVER_PORT: "8081"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${MYSQL_DATABASE:-nexus}
+      DB_USER: ${MYSQL_USER:-nexus}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-nexus-change-me}
+      NEXUS_MANIFEST_DIR: /app/manifests
+      NEXUS_JWT_SECRET: ${NEXUS_JWT_SECRET:-nexusai-dev-jwt-secret-change-me-at-least-32-bytes}
+      NEXUS_ADMIN_USERNAME: ${NEXUS_ADMIN_USERNAME:-admin}
+      NEXUS_ADMIN_PASSWORD: ${NEXUS_ADMIN_PASSWORD:-admin123}
+      NEXUS_PLUGIN_KEY: ${NEXUS_PLUGIN_KEY:-dev-plugin-key}
+      NEXUS_PLUGIN_HEALTH_INTERVAL_MS: ${NEXUS_PLUGIN_HEALTH_INTERVAL_MS:-30000}
+      NEXUS_CHAT_TIMEOUT_SECONDS: ${NEXUS_CHAT_TIMEOUT_SECONDS:-120}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    expose:
+      - "8081"
+    networks:
+      - nexus-net
+
+  nexus-gateway:
+    build: *platform-build
+    image: nexus-platform:0.1.0
+    restart: unless-stopped
+    command: ["java", "-jar", "/app/nexus-gateway.jar"]
+    environment:
+      SERVER_PORT: "8080"
+      NEXUS_CORE_URL: http://nexus-core:8081
+      NEXUS_MODEL_GATEWAY_URL: http://nexus-model-gateway:8082
+      NEXUS_JWT_SECRET: ${NEXUS_JWT_SECRET:-nexusai-dev-jwt-secret-change-me-at-least-32-bytes}
+      NEXUS_RATE_LIMIT_RPM: ${NEXUS_RATE_LIMIT_RPM:-120}
+    depends_on:
+      - nexus-core
+      - nexus-model-gateway
+    ports:
+      - "${NEXUS_GATEWAY_PORT:-8080}:8080"
+    networks:
+      - nexus-net
+
+  nexus-portal:
+    build:
+      context: ..
+      dockerfile: nexus-portal/Dockerfile
+      network: host
+    image: nexus-portal:0.1.0
+    restart: unless-stopped
+    depends_on:
+      - nexus-gateway
+    ports:
+      - "${NEXUS_PORTAL_PORT:-8088}:80"
+    networks:
+      - nexus-net
+
+  mock-adapter:
+    build:
+      context: ..
+      dockerfile: plugins/mock-adapter/Dockerfile
+      network: host
+    image: nexus-mock-adapter:0.1.0
+    restart: unless-stopped
+    environment:
+      NEXUS_PLUGIN_KEY: ${NEXUS_PLUGIN_KEY:-dev-plugin-key}
+      MOCK_DELAY_MS: ${MOCK_DELAY_MS:-50}
+    expose:
+      - "8103"
+    networks:
+      - nexus-net
+
+  nexus-askkb-adapter:
+    build:
+      context: ..
+      dockerfile: plugins/askkb-adapter/Dockerfile
+      network: host
+    image: nexus-askkb-adapter:0.1.0
+    restart: unless-stopped
+    environment:
+      NEXUS_PLUGIN_KEY: ${NEXUS_PLUGIN_KEY:-dev-plugin-key}
+      SHOPKEEPER_QUERY_BASE_URL: http://shopkeeper-query:8001
+      SHOPKEEPER_IMPORT_BASE_URL: http://shopkeeper-import:8000
+      SHOPKEEPER_API_KEY: ${SHOPKEEPER_API_KEY:-nexus-shopkeeper-key}
+      SHOPKEEPER_TIMEOUT_SECONDS: "300"
+    depends_on:
+      - shopkeeper-query
+      - shopkeeper-import
+    expose:
+      - "8102"
+    networks:
+      - nexus-net
+
+  # data-agent 暂不构建，仅保留 askdata profile 结构占位（后续按需补 data-agent 服务）
+  nexus-askdata-adapter:
+    profiles: ["askdata"]
+    build:
+      context: ..
+      dockerfile: plugins/askdata-adapter/Dockerfile
+      network: host
+    image: nexus-askdata-adapter:0.1.0
+    restart: unless-stopped
+    environment:
+      NEXUS_PLUGIN_KEY: ${NEXUS_PLUGIN_KEY:-dev-plugin-key}
+      DATA_AGENT_BASE_URL: http://data-agent:8000
+      DATA_AGENT_TIMEOUT_SECONDS: "120"
+    expose:
+      - "8101"
+    networks:
+      - nexus-net
+
+  # ==================== shopkeeper_brain：中间件 ====================
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.25
+    restart: unless-stopped
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - etcd_data:/etcd
+    command: >
+      etcd
+      -advertise-client-urls=http://etcd:2379
+      -listen-client-urls http://0.0.0.0:2379
+      --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - nexus-net
+
+  minio:
+    image: bitnami/minio:latest
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_DEFAULT_BUCKETS: knowledge-base-v2
+      MINIO_API_PORT_NUMBER: 9000
+      MINIO_CONSOLE_PORT_NUMBER: 9001
+    volumes:
+      - minio_data:/bitnami/minio/data
+    networks:
+      - nexus-net
+
+  milvus:
+    image: milvusdb/milvus:v2.5.5
+    restart: unless-stopped
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+      MQ_TYPE: rocksmq
+    volumes:
+      - milvus_data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 90s
+      timeout: 20s
+      retries: 3
+    depends_on:
+      - etcd
+      - minio
+    networks:
+      - nexus-net
+
+  neo4j:
+    image: neo4j:5.26-community
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/hzk123456
+    volumes:
+      - neo4j_logs:/logs
+      - neo4j_config:/config
+      - neo4j_data:/data
+      - neo4j_plugins:/plugins
+    networks:
+      - nexus-net
+
+  mongodb:
+    image: mongo:7.0
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - nexus-net
+
+  # ==================== shopkeeper_brain：应用 ====================
+  shopkeeper-import:
+    build:
+      context: ${SHOPKEEPER_SRC_DIR:-https://github.com/GXM-666/shopkeeper_brain.git#main}
+      dockerfile: Dockerfile
+      network: host
+    image: nexus-shopkeeper:0.1.0
+    restart: unless-stopped
+    command: ["python", "-m", "knowledge.api.import_router"]
+    env_file:
+      - path: ./shopkeeper.env
+        required: false
+    environment: *shopkeeper-env
+    volumes:
+      - ${NEXUS_MODELS_DIR:-./models}:/models:ro
+      - shopkeeper_data:/app/data
+    depends_on:
+      - milvus
+      - neo4j
+      - mongodb
+      - minio
+    expose:
+      - "8000"
+    networks:
+      - nexus-net
+
+  shopkeeper-query:
+    build:
+      context: ${SHOPKEEPER_SRC_DIR:-https://github.com/GXM-666/shopkeeper_brain.git#main}
+      dockerfile: Dockerfile
+      network: host
+    image: nexus-shopkeeper:0.1.0
+    restart: unless-stopped
+    command: ["python", "-m", "knowledge.api.query_router"]
+    env_file:
+      - path: ./shopkeeper.env
+        required: false
+    environment: *shopkeeper-env
+    volumes:
+      - ${NEXUS_MODELS_DIR:-./models}:/models:ro
+      - shopkeeper_data:/app/data
+    depends_on:
+      - milvus
+      - neo4j
+      - mongodb
+      - minio
+    expose:
+      - "8001"
+    networks:
+      - nexus-net
+
+volumes:
+  mysql_data:
+  redis_data:
+  etcd_data:
+  minio_data:
+  milvus_data:
+  neo4j_logs:
+  neo4j_config:
+  neo4j_data:
+  neo4j_plugins:
+  mongo_data:
+  mongo_config:
+  shopkeeper_data:
+
+networks:
+  nexus-net:
+    name: nexus-net
+    driver: bridge

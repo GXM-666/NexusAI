@@ -1,0 +1,33 @@
+id: ask-kb
+name: 智慧问库
+description: 多格式文档知识库智能问答（RAG，混合检索 + 知识图谱）
+version: 1.0.0
+type: capability
+category: query-kb
+runtime:
+  mode: remote
+  baseUrl: http://nexus-askkb-adapter:8102
+  healthPath: /health
+backend:
+  import: http://shopkeeper-import:8000
+  query: http://shopkeeper-query:8001
+capabilities: [rag-qa, doc-import, chunk-manage, graph-qa]
+api:
+  ask: { method: POST, path: /ask, streaming: sse, submitThenStream: true }
+  extra:
+    - { key: upload, method: POST, path: /upload, multipart: true, permission: "askkb:doc:manage" }
+    - { key: taskStatus, method: GET, path: "/tasks/{taskId}", permission: "askkb:doc:manage" }
+    - { key: chunkPage, method: GET, path: "/documents/{documentId}/chunks", permission: "askkb:doc:manage" }
+frontend:
+  render: portal-native
+  mountPath: /apps/ask-kb
+  menu:
+    - { title: 智慧问库, path: /apps/ask-kb, icon: book, permission: "askkb:chat" }
+    - { title: 知识库导入, path: /apps/ask-kb/import, icon: upload, permission: "askkb:doc:manage", iframeUrl: http://shopkeeper-import:8000/import }
+permissions:
+  - { code: "askkb:chat", name: 使用智慧问库 }
+  - { code: "askkb:doc:manage", name: 管理知识文档与切片 }
+requires:
+  platform: [iam, model-gateway, audit]
+configSchema:
+  - { key: defaultKb, type: string, label: 默认知识库, default: default, required: false }

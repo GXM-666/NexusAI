@@ -1,0 +1,45 @@
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: nexus-model-gateway
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:nexus}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USER:nexus}
+    password: ${DB_PASSWORD:nexus}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 10000
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+nexus:
+  model-gateway:
+    plugin-keys: ${NEXUS_PLUGIN_KEYS:dev-plugin-key}
+    inject-stream-usage: ${NEXUS_INJECT_STREAM_USAGE:true}
+    upstream:
+      base-url: ${UPSTREAM_BASE_URL:https://api.openai.com/v1}
+      api-key: ${UPSTREAM_API_KEY:}
+      model: ${UPSTREAM_MODEL:}
+      timeout-seconds: ${UPSTREAM_TIMEOUT_SECONDS:120}
+      connect-timeout-seconds: ${UPSTREAM_CONNECT_TIMEOUT_SECONDS:10}
+    fallback:
+      base-url: ${FALLBACK_BASE_URL:}
+      api-key: ${FALLBACK_API_KEY:}
+      model: ${FALLBACK_MODEL:}
+      timeout-seconds: ${UPSTREAM_TIMEOUT_SECONDS:120}
+      connect-timeout-seconds: ${UPSTREAM_CONNECT_TIMEOUT_SECONDS:10}
+
+logging:
+  level:
+    com.jarytech.nexus: INFO

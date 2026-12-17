@@ -1,0 +1,13 @@
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.venv
+**/venv
+.git
+.superpowers
+.idea
+.vscode
+.env
+*.log
+docs/deepseek给的方案

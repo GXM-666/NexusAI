@@ -1,0 +1,1 @@
+"""askdata-adapter: wraps data-agent (zero modification)."""

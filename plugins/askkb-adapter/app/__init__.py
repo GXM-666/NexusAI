@@ -1,0 +1,1 @@
+"""askkb-adapter: wraps shopkeeper_brain (zero modification)."""

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexus-sdk-python"
+version = "0.1.0"
+description = "NexusAI Python Plugin Adapter SDK (manifest, unified event protocol, adapter factory)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "pydantic>=2.6",
+    "PyYAML>=6.0",
+    "jsonschema>=4.20",
+    "uvicorn>=0.27",
+    "httpx>=0.27",
+]
+
+[tool.setuptools.packages.find]
+include = ["nexus_sdk*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

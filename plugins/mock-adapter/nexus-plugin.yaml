@@ -1,0 +1,24 @@
+id: mock-adapter
+name: 演示插件
+description: P0 契约验证用 Mock 适配器，按统一事件协议输出演示事件流
+version: 1.0.0
+type: capability
+category: custom
+runtime:
+  mode: remote
+  baseUrl: http://mock-adapter:8103
+  healthPath: /health
+capabilities: [demo, mock-stream]
+api:
+  ask: { method: POST, path: /ask, streaming: sse }
+frontend:
+  render: portal-native
+  mountPath: /apps/mock-adapter
+  menu:
+    - { title: 演示插件, path: /apps/mock-adapter, icon: play, permission: "mock:chat" }
+permissions:
+  - { code: "mock:chat", name: 使用演示插件 }
+requires:
+  platform: [iam, audit]
+configSchema:
+  - { key: delayMs, type: number, label: 事件间隔毫秒, default: 50, required: false }

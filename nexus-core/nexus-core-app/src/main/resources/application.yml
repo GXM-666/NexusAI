@@ -1,0 +1,52 @@
+server:
+  port: ${SERVER_PORT:8081}
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: nexus-core
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:nexus}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USER:nexus}
+    password: ${DB_PASSWORD:nexus}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 10000
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+nexus:
+  jwt:
+    secret: ${NEXUS_JWT_SECRET:nexusai-dev-jwt-secret-change-me-at-least-32-bytes}
+    issuer: nexusai
+    access-ttl-seconds: ${NEXUS_JWT_ACCESS_TTL:3600}
+    refresh-ttl-seconds: ${NEXUS_JWT_REFRESH_TTL:604800}
+  admin:
+    username: ${NEXUS_ADMIN_USERNAME:admin}
+    password: ${NEXUS_ADMIN_PASSWORD:admin123}
+  plugin:
+    manifest-dir: ${NEXUS_MANIFEST_DIR:plugins}
+    health-timeout-ms: ${NEXUS_PLUGIN_HEALTH_TIMEOUT_MS:3000}
+    health-interval-ms: ${NEXUS_PLUGIN_HEALTH_INTERVAL_MS:30000}
+  plugin-key: ${NEXUS_PLUGIN_KEY:dev-plugin-key}
+  chat:
+    timeout-seconds: ${NEXUS_CHAT_TIMEOUT_SECONDS:120}
+
+logging:
+  level:
+    com.jarytech.nexus: INFO

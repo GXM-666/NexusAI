@@ -1,0 +1,32 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: nexus-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: nexus-core
+              uri: ${NEXUS_CORE_URL:http://127.0.0.1:8081}
+              predicates:
+                - Path=/api/**
+            - id: nexus-model-gateway
+              uri: ${NEXUS_MODEL_GATEWAY_URL:http://127.0.0.1:8082}
+              predicates:
+                - Path=/llm/**
+
+nexus:
+  jwt:
+    secret: ${NEXUS_JWT_SECRET:nexusai-dev-jwt-secret-change-me-at-least-32-bytes}
+    issuer: nexusai
+    access-ttl-seconds: ${NEXUS_JWT_ACCESS_TTL:3600}
+    refresh-ttl-seconds: ${NEXUS_JWT_REFRESH_TTL:604800}
+  gateway:
+    rate-limit-rpm: ${NEXUS_RATE_LIMIT_RPM:120}
+
+logging:
+  level:
+    com.jarytech.nexus: INFO
